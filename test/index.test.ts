@@ -5,14 +5,13 @@ import { installExtension } from "../src/index.ts";
 import type { ExtensionHost } from "../src/index.ts";
 import type { Fetch, PluginConfig } from "../src/types.ts";
 
-test("registers dynamic callbacks, preserves OMP key references and compaction, and refreshes only configured ids online", async () => {
+test("registers providers without a startup hook and supports targeted manual refresh", async () => {
   const registrations = new Map<string, Parameters<ExtensionHost["registerProvider"]>[1]>();
   const commands = new Map<string, Parameters<ExtensionHost["registerCommand"]>[1]>();
-  let start: Parameters<ExtensionHost["on"]>[1] | undefined;
-  const host: ExtensionHost = {
+  const host: ExtensionHost & { on(): void } = {
     registerProvider(id, config) { registrations.set(id, config); },
     registerCommand(name, command) { commands.set(name, command); },
-    on(_event, handler) { start = handler; },
+    on() { assert.fail("OMP owns startup model discovery"); },
   };
   const config: PluginConfig = { services: [
     { id: "krill-test", baseUrl: "https://codex.example", adapter: "codex", apiKey: "!credential-helper test", remoteCompaction: { enabled: true, endpoint: "/responses/compact" } },
@@ -35,8 +34,7 @@ test("registers dynamic callbacks, preserves OMP key references and compaction, 
     modelRegistry: { async refreshDiscoverableProviders(ids: Iterable<string>, strategy: "online") { refreshes.push({ ids: [...ids], strategy }); } },
     ui: { notify(message: string) { notifications.push(message); } },
   };
-  assert.ok(start);
-  await start({}, ctx);
+  await commands.get("newapi-refresh")!.handler("", ctx);
   assert.deepEqual(refreshes, [{ ids: ["krill-test", "jing-test"], strategy: "online" }]);
   await commands.get("newapi-refresh")!.handler("jing-test", ctx);
   assert.deepEqual(refreshes[1], { ids: ["jing-test"], strategy: "online" });
@@ -57,7 +55,6 @@ test("each callback reflects roster additions/removals, accepts valid empty, and
   const host: ExtensionHost = {
     registerProvider(_id, config) { registration = config; },
     registerCommand(name, command) { commands.set(name, command); },
-    on() {},
   };
   const states = installExtension(host, { services: [{ id: "test", baseUrl: "https://gateway.example", adapter: "newapi", apiKey: "OMP_TEST_KEY" }] }, createCatalog([]), fetcher);
   assert.ok(registration);

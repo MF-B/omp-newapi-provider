@@ -19,7 +19,6 @@ interface Registration {
 export interface ExtensionHost {
   registerProvider(id: string, config: Registration): void;
   registerCommand(name: string, command: { description: string; handler(args: string, ctx: Context): Promise<void> }): void;
-  on(event: "session_start", handler: (event: unknown, ctx: Context) => Promise<void>): void;
 }
 export interface ProviderDiagnostics {
   lastSuccessfulAt?: string;
@@ -28,7 +27,7 @@ export interface ProviderDiagnostics {
   result?: Omit<DiscoveryResult, "models">;
 }
 
-/** Dependency boundary for isolated tests; model caching belongs exclusively to OMP. */
+/** OMP restores the cache and schedules discovery for registered providers. */
 export function installExtension(pi: ExtensionHost, config: PluginConfig, catalog: Catalog, fetcher?: Fetch): ReadonlyMap<string, ProviderDiagnostics> {
   const states = new Map<string, ProviderDiagnostics>();
   const ids = config.services.map(service => service.id);
@@ -59,25 +58,20 @@ export function installExtension(pi: ExtensionHost, config: PluginConfig, catalo
       },
     });
   }
-  const refresh = async (ctx: Context, requested: string[], announce: boolean): Promise<void> => {
-    if (!requested.length) return;
-    if (typeof ctx.modelRegistry.refreshDiscoverableProviders !== "function") {
-      throw new Error("omp-newapi-provider requires OMP refreshDiscoverableProviders (18.22.2 or newer)");
-    }
-    await ctx.modelRegistry.refreshDiscoverableProviders(requested, "online");
-    const failed = requested.filter(id => states.get(id)?.lastError);
-    if (failed.length) ctx.ui.notify(`Model refresh failed for ${failed.join(", ")}; OMP retains the last successful catalog. Use /newapi-diagnostics.`, "warning");
-    else if (announce) ctx.ui.notify(`Refreshed model discovery: ${requested.join(", ")}`, "info");
-  };
-  // Await a targeted live refresh after OMP has registered providers. No detached work or extension-owned timers/caches.
-  pi.on("session_start", async (_event, ctx) => { await refresh(ctx, ids, false); });
   pi.registerCommand("newapi-refresh", {
     description: "Refresh configured gateway model catalogs online: /newapi-refresh [provider ...]",
     async handler(args, ctx) {
       const requested = args.trim() ? [...new Set(args.trim().split(/[\s,]+/))] : ids;
       const unknown = requested.filter(id => !states.has(id));
       if (unknown.length) { ctx.ui.notify(`Unknown gateway provider: ${unknown.join(", ")}`, "error"); return; }
-      await refresh(ctx, requested, true);
+      if (!requested.length) return;
+      if (typeof ctx.modelRegistry.refreshDiscoverableProviders !== "function") {
+        throw new Error("omp-newapi-provider requires OMP refreshDiscoverableProviders (18.22.2 or newer)");
+      }
+      await ctx.modelRegistry.refreshDiscoverableProviders(requested, "online");
+      const failed = requested.filter(id => states.get(id)?.lastError);
+      if (failed.length) ctx.ui.notify(`Model refresh failed for ${failed.join(", ")}; OMP retains the last successful catalog. Use /newapi-diagnostics.`, "warning");
+      else ctx.ui.notify(`Refreshed model discovery: ${requested.join(", ")}`, "info");
     },
   });
   pi.registerCommand("newapi-diagnostics", {
