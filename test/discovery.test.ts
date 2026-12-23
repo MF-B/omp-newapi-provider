@@ -75,7 +75,10 @@ test("Codex discovery parses native limits, modalities and supported effort list
   assert.equal(result.models[0].maxTokens, 16000);
   assert.deepEqual(result.models[0].input, ["text", "image"]);
   assert.deepEqual(result.models[0].thinking, { mode: "effort", efforts: ["low", "xhigh"], defaultLevel: "xhigh" });
-  assert.equal(result.models[0].preferWebsockets, false);
+  assert.equal(result.models[0].preferWebsockets, undefined);
+  assert.equal(result.diagnostics[0].sources.preferWebsockets, "omp:settings");
+  const gateway = normalizeDiscovery(service, { data: [{ id: "gpt-example" }] }, catalog);
+  assert.equal(gateway.models[0].preferWebsockets, false);
   assert.match(result.diagnostics[0].sources.maxTokens, /^catalog:/);
   assert.match(result.diagnostics[0].sources.contextWindow, /^channel\./);
   assert.ok(result.diagnostics[0].warnings.some(w => w.includes("ultra")));

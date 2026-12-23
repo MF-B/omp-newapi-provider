@@ -62,7 +62,7 @@ export interface ModelDefinition {
   maxContextWindow?: number;
   maxTokens: number;
   supportsTools?: boolean;
-  preferWebsockets: false;
+  preferWebsockets?: false;
   compat?: Record<string, unknown>;
 }
 export interface ModelDiagnostic {

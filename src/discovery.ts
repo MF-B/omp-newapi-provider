@@ -239,10 +239,18 @@ function normalizeModel(service: ServiceConfig, row: Row, catalog: Catalog, limi
   sources.kind = protocol.api.endsWith("-decisions") ? "protocol:decisions" : reference?.kind === "judge" ? `${refSource}.kind` : "channel:chat";
   if (kind === "judge") { reasoning = false; thinking = undefined; sources.reasoning = "protocol:judge"; sources.thinking = "protocol:judge"; }
   const compat = protocol.api === "openai-responses" ? { statefulResponses: false } : undefined;
-  sources.preferWebsockets = "adapter:http";
+  // A model-level false overrides even OMP's explicit WebSocket setting.
+  const inheritTransport = protocol.api === "openai-codex-responses";
+  sources.preferWebsockets = inheritTransport ? "omp:settings" : "adapter:http";
   if (compat) sources.compat = "adapter:stateless-responses";
   return {
-    model: { id, name, kind, api: protocol.api, baseUrl: protocol.baseUrl, input, cost, contextWindow, maxContextWindow, maxTokens, ...(reasoning !== undefined ? { reasoning } : {}), ...(thinking ? { thinking } : {}), ...(supportsTools !== undefined ? { supportsTools } : {}), preferWebsockets: false, ...(compat ? { compat } : {}) },
+    model: {
+      id, name, kind, api: protocol.api, baseUrl: protocol.baseUrl, input, cost, contextWindow, maxContextWindow, maxTokens,
+      ...(reasoning !== undefined ? { reasoning } : {}), ...(thinking ? { thinking } : {}),
+      ...(supportsTools !== undefined ? { supportsTools } : {}),
+      ...(!inheritTransport ? { preferWebsockets: false as const } : {}),
+      ...(compat ? { compat } : {}),
+    },
     diagnostic: { id, api: protocol.api, baseUrl: protocol.baseUrl, sources, prices, pricingStatus, warnings },
   };
 }
