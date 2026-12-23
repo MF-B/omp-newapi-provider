@@ -1,7 +1,7 @@
 export type Adapter = "newapi" | "codex";
 export type ChatApi = "openai-responses" | "openai-completions" | "openai-codex-responses" | "google-generative-ai" | "anthropic-messages" | "google-decisions" | "openai-decisions";
 export type InputModality = "text" | "image";
-export type Effort = "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+export type Effort = "minimal" | "low" | "medium" | "high" | "xhigh" | "max" | "persistent";
 export interface Thinking {
   mode: "effort" | "budget" | "google-level" | "anthropic-adaptive" | "anthropic-budget-effort";
   efforts: readonly Effort[];

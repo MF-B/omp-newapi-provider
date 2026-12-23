@@ -21,6 +21,8 @@ test("registers providers without a startup hook and supports targeted manual re
   assert.equal(registrations.size, 2);
   const codex = registrations.get("krill-test")!;
   assert.equal(codex.apiKey, "!credential-helper test");
+  assert.deepEqual(codex.rules, { "thinking-effort-map": { persistent: "disabled" } });
+  assert.equal(registrations.get("jing-test")!.rules, undefined);
   assert.deepEqual(codex.remoteCompaction, { enabled: true, endpoint: "/responses/compact" });
   for (const registration of registrations.values()) {
     assert.equal(Object.hasOwn(registration, "baseUrl"), false);

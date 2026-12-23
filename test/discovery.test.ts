@@ -58,6 +58,15 @@ test("routes Gemini, GPT, explicit endpoints and catalog judges to independent U
   assert.equal(result.models[1].compat?.statefulResponses, false);
 });
 
+test("Persistent is opt-in on Codex and does not replace the default depth", () => {
+  const levels = { supported_reasoning_levels: ["medium", "max", { effort: "persistent" }, "persistent"], default_reasoning_level: "medium" };
+  const codex = normalizeDiscovery({ ...service, adapter: "codex" }, { models: [{ slug: "gpt-6.3-astra", ...levels }] }, catalog);
+  assert.deepEqual(codex.models[0].thinking?.efforts, ["medium", "max", "persistent"]);
+  assert.equal(codex.models[0].thinking?.defaultLevel, "medium");
+  const gateway = normalizeDiscovery(service, { data: [{ id: "gpt-example", ...levels }] }, catalog);
+  assert.deepEqual(gateway.models[0].thinking?.efforts, ["medium", "max"]);
+});
+
 test("Codex discovery parses native limits, modalities and supported effort list", async () => {
   const connection: ServiceConfig = { ...service, adapter: "codex" };
   const calls: { url: string; init?: RequestInit }[] = [];

@@ -11,6 +11,7 @@ interface Context {
   ui: { notify(message: string, type?: "info" | "warning" | "error"): void };
 }
 interface Registration {
+  rules?: { "thinking-effort-map": { persistent: "disabled" } };
   apiKey?: string;
   authHeader: true;
   remoteCompaction?: ServiceConfig["remoteCompaction"];
@@ -35,6 +36,8 @@ export function installExtension(pi: ExtensionHost, config: PluginConfig, catalo
     const state: ProviderDiagnostics = {};
     states.set(service.id, state);
     pi.registerProvider(service.id, {
+      // OMP only preserves Persistent when the provider declares its Codex wire mapping.
+      ...(service.adapter === "codex" ? { rules: { "thinking-effort-map": { persistent: "disabled" } } } : {}),
       // Never set registration-level baseUrl: mixed /v1beta and /v1 rows must keep their own URLs.
       ...(service.apiKey !== undefined ? { apiKey: service.apiKey } : {}),
       // OMP resolves and projects this header at request time, so credentials never enter models.db.

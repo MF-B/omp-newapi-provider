@@ -181,14 +181,15 @@ function normalizeModel(service: ServiceConfig, row: Row, catalog: Catalog, limi
   const explicitReasoning = pick(records, ["reasoning", "supports_reasoning"]);
   if (nativeEfforts) {
     if (!Array.isArray(nativeEfforts.value)) throw new Error("Invalid supported reasoning levels");
+    const allowed: readonly Effort[] = protocol.api === "openai-codex-responses" ? [...EFFORTS, "persistent"] : EFFORTS;
     const efforts: Effort[] = [];
     for (const level of nativeEfforts.value) {
       const effort = typeof level === "string" ? level : object(level) ? level.effort : undefined;
       if (typeof effort !== "string") throw new Error("Invalid supported reasoning level entry");
-      if (EFFORTS.includes(effort as Effort)) efforts.push(effort as Effort);
+      if (allowed.includes(effort as Effort)) efforts.push(effort as Effort);
       else warnings.push(`Unsupported host reasoning effort ignored: ${effort}`);
     }
-    const supported = EFFORTS.filter(x => efforts.includes(x));
+    const supported = allowed.filter(x => efforts.includes(x));
     reasoning = nativeEfforts.value.length > 0;
     thinking = supported.length ? { mode: protocol.api.startsWith("google") ? "google-level" : "effort", efforts: supported } : undefined;
     const defaultLevel = row.default_reasoning_level;
